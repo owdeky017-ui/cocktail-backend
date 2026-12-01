@@ -141,3 +141,59 @@ def test_scale_rejects_zero_servings(client):
     cocktail = make_cocktail(client)
     response = client.get(f"/cocktails/{cocktail['id']}/scale", params={"servings": 0})
     assert response.status_code ==422
+
+
+def test_list_cocktails_filters_by_ingredient_and_category(client):
+    make_cocktail(client)
+    vodka = client.post("/ingredients", json={"name": "Vodka", "kind": "base"}).json()
+    client.post(
+        "/cocktails",
+        json={
+            "name": "Vodka Neat",
+            "instructions": "Pour into a chilled glass.",
+            "category": "Classic",
+            "items": [{"ingredient_id": vodka["id"], "quantity": 50, "unit": "ml"}],
+        },
+    )
+
+    by_ingredient_q = client.get("/cocktails", params={"q": "Lime"})
+    assert by_ingredient_q.status_code == 200
+    assert [c["name"] for c in by_ingredient_q.json()] == ["Gimlet"]
+
+    by_ingredient_param = client.get("/cocktails", params={"ingredient": "Vodka"})
+    assert by_ingredient_param.status_code == 200
+    assert [c["name"] for c in by_ingredient_param.json()] == ["Vodka Neat"]
+
+    by_category = client.get("/cocktails", params={"category": "Sour"})
+    assert by_category.status_code == 200
+    assert [c["name"] for c in by_category.json()] == ["Gimlet"]
+
+
+def test_update_cocktail_with_unknown_ingredient_returns_400(client):
+    cocktail = make_cocktail(client)
+    payload = {
+        "name": "Gimlet",
+        "instructions": "Stir with ice.",
+        "items": [{"ingredient_id": 999, "quantity": 50, "unit": "ml"}],
+    }
+    response = client.put(f"/cocktails/{cocktail['id']}", json=payload)
+    assert response.status_code == 400
+
+
+def test_update_cocktail_duplicate_name_returns_400(client):
+    first = make_cocktail(client)
+    second = client.post(
+        "/cocktails",
+        json={
+            "name": "Gin Neat",
+            "instructions": "Pour over ice.",
+            "items": [],
+        },
+    ).json()
+    payload = {
+        "name": first["name"],
+        "instructions": "Pour over ice.",
+        "items": [],
+    }
+    response = client.put(f"/cocktails/{second['id']}", json=payload)
+    assert response.status_code == 400
