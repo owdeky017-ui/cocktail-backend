@@ -19,6 +19,18 @@ TARGET_DRINKS = [
     "Espresso Martini",
     "Cosmopolitan",
     "Paloma",
+    "Long Island Tea",
+    "Pina Colada",
+    "Mai Tai",
+    "Bloody Mary",
+    "Sex on the Beach",
+    "Tequila Sunrise",
+    "Cuba Libre",
+    "Dark and Stormy",
+    "White Russian",
+    "Sidecar",
+    "French 75",
+    "Blue Lagoon",
 ]
 
 

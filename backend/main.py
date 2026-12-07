@@ -282,8 +282,26 @@ def suggest_cocktails(
         available_ingredients=available_ingredients,
         limit=limit,
     )
-    ids = {cocktail.name: cocktail.id for cocktail in cocktails}
-    return [{"id": ids[name], "name": name, "score": score} for name, score in suggestions]
+    available_set = {item.strip().lower() for item in available_ingredients}
+    by_name = {cocktail.name: cocktail for cocktail in cocktails}
+    results = []
+    for name, score in suggestions:
+        cocktail = by_name[name]
+        recipe_names = [item.ingredient.name for item in cocktail.items]
+        matched = [ing for ing in recipe_names if ing.strip().lower() in available_set]
+        missing = [ing for ing in recipe_names if ing.strip().lower() not in available_set]
+        results.append(
+            {
+                "id": cocktail.id,
+                "name": name,
+                "score": score,
+                "category": cocktail.category,
+                "image_url": cocktail.image_url,
+                "matched_ingredients": matched,
+                "missing_ingredients": missing,
+            }
+        )
+    return results
 
 
 @app.get("/cocktails/{cocktail_id}/scale")
