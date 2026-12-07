@@ -52,9 +52,9 @@ def seed_data():
             "Campari": "liqueur",
             "Sweet Vermouth": "liqueur",
             "Lemon juice": "juice",
-            "Syrup": "syrup",
-            "Soda water": "other",
-            "Tonic Water": "other",
+            "Simple Syrup": "syrup",
+            "Soda water": "mixer",
+            "Tonic Water": "mixer",
         }
         for name, kind in ingredients.items():
             db.add(models.Ingredient(name=name, kind=kind))
@@ -85,7 +85,7 @@ def seed_data():
                 "Coupe",
                 "Sour",
                 "https://www.thecocktaildb.com/images/media/drink/noxp7e1606769224.jpg",
-                [("Gin", 50), ("Lemon juice", 25), ("Syrup", 15)],
+                [("Gin", 50), ("Lemon juice", 25), ("Simple Syrup", 15)],
             ),
             (
                 "Vodka Soda",

@@ -2,7 +2,10 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-IngredientKind = Literal["base", "liqueur", "juice", "syrup", "bitter", "garnish", "other"]
+IngredientKind = Literal[
+    "base", "liqueur", "sparkling", "juice", "syrup",
+    "bitter", "seasoning", "mixer", "dairy", "garnish", "other",
+]
 Unit = Literal["ml", "oz", "tsp", "tbsp", "dash", "piece"]
 
 

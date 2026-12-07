@@ -1,4 +1,5 @@
 import argparse
+import re
 import httpx
 
 import mixology
@@ -33,20 +34,95 @@ TARGET_DRINKS = [
     "Blue Lagoon",
 ]
 
+INGREDIENT_CANONICAL = {
+    "syrup": "Simple Syrup",
+    "sugar syrup": "Simple Syrup",
+    "simple syrup": "Simple Syrup",
+    "powdered sugar": "Sugar",
+    "sugar": "Sugar",
+    "lime": "Lime juice",
+}
+
+DRINK_CATEGORIES = {
+    "negroni": "Classic",
+    "old fashioned": "Classic",
+    "manhattan": "Classic",
+    "dry martini": "Classic",
+    "sidecar": "Classic",
+    "french 75": "Classic",
+    "long island tea": "Classic",
+    "gin sour": "Sour",
+    "margarita": "Sour",
+    "daiquiri": "Sour",
+    "whiskey sour": "Sour",
+    "cosmopolitan": "Sour",
+    "mai tai": "Sour",
+    "gin tonic": "Refreshing",
+    "vodka soda": "Refreshing",
+    "mojito": "Refreshing",
+    "moscow mule": "Refreshing",
+    "aperol spritz": "Refreshing",
+    "paloma": "Refreshing",
+    "cuba libre": "Refreshing",
+    "dark and stormy": "Refreshing",
+    "sex on the beach": "Refreshing",
+    "tequila sunrise": "Refreshing",
+    "blue lagoon": "Refreshing",
+    "espresso martini": "Creamy",
+    "pina colada": "Creamy",
+    "white russian": "Creamy",
+    "bloody mary": "Signature",
+}
+
+BASE_PATTERN = re.compile(
+    r"\b(gin|vodka|rum|tequila|whiskey|whisky|bourbon|rye|brandy|cognac|mezcal|scotch)\b"
+)
+
+
+def canonical_ingredient_name(name: str) -> str:
+    cleaned = name.strip()
+    return INGREDIENT_CANONICAL.get(cleaned.lower(), cleaned)
+
+
+def map_category(drink_name: str, raw_category: str | None) -> str:
+    key = drink_name.strip().lower()
+    if key in DRINK_CATEGORIES:
+        return DRINK_CATEGORIES[key]
+    raw = (raw_category or "").strip().lower()
+    if raw in {"classic", "sour", "refreshing", "creamy", "signature"}:
+        return raw.title()
+    return "Signature"
+
 
 def guess_kind(name: str) -> str:
-    lower = name.lower()
-    if any(k in lower for k in ("gin", "vodka", "rum", "tequila", "whiskey", "whisky", "bourbon", "rye", "brandy")):
-        return "base"
-    if any(k in lower for k in ("vermouth", "liqueur", "triple sec", "cointreau", "campari", "aperol", "kahlua")):
+    lower = name.strip().lower()
+    if any(k in lower for k in (
+        "vermouth", "liqueur", "triple sec", "cointreau", "campari",
+        "aperol", "kahlua", "schnapps", "curacao", "amaretto", "baileys",
+    )):
         return "liqueur"
-    if "juice" in lower:
-        return "juice"
-    if any(k in lower for k in ("syrup", "sugar", "grenadine", "honey")):
-        return "syrup"
+    if any(k in lower for k in ("champagne", "prosecco", "cava", "sparkling wine")):
+        return "sparkling"
+    if any(k in lower for k in ("coconut milk", "coconut cream", "cream", "milk")):
+        return "dairy"
+    if any(k in lower for k in (
+        "tabasco", "worcestershire", "celery salt", "salt", "pepper", "nutmeg", "cinnamon",
+    )):
+        return "seasoning"
+    if any(k in lower for k in (
+        "ginger beer", "ginger ale", "soda", "tonic", "coca-cola",
+        "cola", "water", "lemonade", "sprite", "7-up", "coffee", "espresso",
+    )):
+        return "mixer"
+    if BASE_PATTERN.search(lower):
+        return "base"
     if "bitter" in lower:
         return "bitter"
-    if any(k in lower for k in ("mint", "lime", "lemon", "cherry", "olive", "orange", "twist", "salt", "egg")):
+    if "juice" in lower:
+        return "juice"
+    if any(k in lower for k in ("syrup", "sugar", "grenadine", "honey", "orgeat", "agave")):
+        return "syrup"
+    if any(k in lower for k in ("mint", "lime", "lemon", "cherry", "olive", "orange", "twist", "celery")):
         return "garnish"
     return "other"
 
@@ -54,6 +130,11 @@ def guess_kind(name: str) -> str:
 def parse_measure(raw: str | None) -> tuple[float, str]:
     if not raw or not raw.strip():
         return 1.0, "piece"
+    cl_match = re.match(r"^\s*(\d+(?:\.\d+)?)\s*cl\b", raw, re.IGNORECASE)
+    if cl_match:
+        ml = round(float(cl_match.group(1)) * 10, 2)
+        if 0 < ml <= 5000:
+            return ml, "ml"
     try:
         quantity, unit = mixology.normalize_unit(raw)
     except ValueError:
@@ -104,7 +185,7 @@ def seed_from_cocktaildb(api_url: str) -> None:
                 raw_ingredient = drink.get(f"strIngredient{idx}")
                 if not raw_ingredient or not raw_ingredient.strip():
                     continue
-                ing_name = raw_ingredient.strip()
+                ing_name = canonical_ingredient_name(raw_ingredient)
                 ing_key = ing_name.lower()
                 if ing_key not in ingredient_ids:
                     resp = client.post(
@@ -125,7 +206,7 @@ def seed_from_cocktaildb(api_url: str) -> None:
                 "name": drink_name,
                 "instructions": (drink.get("strInstructions") or "Mix and serve.").strip(),
                 "glass": (drink.get("strGlass") or "").strip() or None,
-                "category": (drink.get("strCategory") or "").strip() or None,
+                "category": map_category(drink_name, drink.get("strCategory")),
                 "image_url": (drink.get("strDrinkThumb") or "").strip() or None,
                 "items": items,
             }
